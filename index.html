@@ -179,8 +179,12 @@
             height: 55px;
             word-break: break-all;
         }
-        #dateInput, #dateOutput, #timeInput, #timeOutput, #rangeInput, #rangeOutput {
+        #dtInput, #dtOutput {
             height: 65px;
+        }
+        /* 分列输出框加高一点，让左右两栏的底部大致对齐 */
+        #colOutput {
+            min-height: 88px;
         }
         .button-group {
             display: flex;
@@ -227,6 +231,27 @@
             opacity: 0.4;
             cursor: not-allowed;
         }
+        /* 彩色复制按钮：靠颜色区分，禁用时统一变灰 */
+        .copy-btn.colored {
+            color: #fff;
+            border: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+        }
+        .copy-btn.colored:not(:disabled):hover {
+            filter: brightness(1.06);
+            transform: translateY(-1px);
+        }
+        .copy-btn.colored:disabled {
+            background: #e2e8f0;
+            color: #a0aec0;
+            box-shadow: none;
+            opacity: 1;
+        }
+        .cp-comma   { background: linear-gradient(135deg, #e53935 0%, #c62828 100%); }  /* 复制逗号 - 红 */
+        .cp-sql     { background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%); }  /* 复制 SQL - 绿 */
+        .cp-reverse { background: linear-gradient(135deg, #fbc02d 0%, #f9a825 100%); }  /* 复制反向 - 黄 */
+        .cp-prefix  { background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%); }  /* 复制前N位 - 浅蓝 */
+        .cp-col     { background: linear-gradient(135deg, #1976d2 0%, #0d47a1 100%); }  /* 复制表格 - 深蓝 */
         .clear-btn {
             background: #fff5f5;
             color: #c53030;
@@ -298,6 +323,22 @@
             border-color: #667eea;
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
+        .prefix-controls input[type="checkbox"] {
+            width: auto;
+            padding: 0;
+            border: none;
+            accent-color: #667eea;
+            cursor: pointer;
+        }
+        .prefix-controls .chk-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin: 0;
+            cursor: pointer;
+            user-select: none;
+            white-space: nowrap;
+        }
         @media (max-width: 900px) {
             .main-layout {
                 grid-template-columns: 1fr;
@@ -309,11 +350,11 @@
     <div class="container">
         <div class="header">
             <h1>📝 ID 转换工具</h1>
-            <div class="subtitle">ID 格式转换 · 日期时间转换 · 区间分解 · Excel 转 ｜</div>
+            <div class="subtitle">ID 格式转换 · 日期时间转换 · 分列输出 · Excel 转 ｜</div>
         </div>
 
         <div class="info">
-            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）与区间分解 · 右栏 playid 转链接、Excel 转 ｜、日期与时间格式转换
+            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）与分列输出 · 右栏 playid 转链接、Excel 转 ｜、日期/时间转换
         </div>
 
         <div class="main-layout">
@@ -324,24 +365,49 @@
 
                     <div class="section">
                         <label for="input">输入 ID（竖排）：</label>
-                        <textarea id="input" placeholder="请粘贴竖排的 ID，每行一个"></textarea>
+                        <textarea id="input" placeholder="请粘贴竖排的 ID，每行一个（贴入即自动转换，不用点按钮）"></textarea>
+                        <div class="button-group" style="margin-top: 8px;">
+                            <button class="clear-btn" onclick="clearAll()">清 空</button>
+                        </div>
                     </div>
 
                     <div class="section">
                         <label for="output">逗号分隔输出：</label>
+                        <div class="prefix-controls">
+                            <label class="chk-label" title="勾上后逗号 / SQL / 竖排输出会自动去掉重复的 ID">
+                                <input type="checkbox" id="dedupChk" onchange="refreshAll()" checked>
+                                去重
+                            </label>
+                        </div>
                         <textarea id="output" readonly placeholder="转换结果"></textarea>
                         <div class="success-msg" id="successMsg">✓ 已复制到剪贴板</div>
                         <div class="stats" id="stats"></div>
                     </div>
 
                     <div class="section">
-                        <label for="prefixOutput">取前 N 位（去重）：</label>
+                        <label for="verticalOutput">反向（竖排）：</label>
+                        <textarea id="verticalOutput" readonly placeholder="逗号 → 每行一个 ID"></textarea>
+                    </div>
+
+                    <div class="section">
+                        <label for="prefixOutput">取前 N 位：</label>
                         <div class="prefix-controls">
                             <label style="margin: 0;">位数：</label>
-                            <input type="number" id="prefixLength" value="6" min="1" max="50">
+                            <input type="number" id="prefixLength" value="6" min="1" max="50" onchange="refreshAll()">
                             <span>（默认 6 位）</span>
                         </div>
-                        <textarea id="prefixOutput" readonly placeholder="取前 N 位结果"></textarea>
+                        <textarea id="prefixOutput" readonly placeholder="每行一个，不去重"></textarea>
+                    </div>
+
+                    <div class="section">
+                        <label for="colOutput">分列输出：</label>
+                        <div class="prefix-controls">
+                            <label class="chk-label" title="勾上后只按连字符 - 拆列，空格和 Tab 不再当分隔符——多词的名字（如 Bandung City）就不会被拆开">
+                                <input type="checkbox" id="colHyphenOnly" onchange="buildColumnOutput()">
+                                只按连字符 - 拆
+                            </label>
+                        </div>
+                        <textarea id="colOutput" readonly placeholder="每行按空格 / Tab / 连字符 - 拆成多列，原样输出、不额外加内容，整块可直接粘进 Excel"></textarea>
                     </div>
 
                     <div class="section">
@@ -350,45 +416,14 @@
                     </div>
 
                     <div class="button-group">
-                        <button class="convert-btn" onclick="convertIds()">转 换</button>
-                        <button class="dedup-btn" id="dedupBtn" onclick="dedupIds()" disabled>去 重</button>
+                        <button class="copy-btn colored cp-comma" id="copyBtn" onclick="copyOutput()" disabled>复制逗号</button>
+                        <button class="copy-btn colored cp-sql" id="sqlCopyBtn" onclick="copySql()" disabled>复制 SQL</button>
+                        <button class="copy-btn colored cp-reverse" id="reverseCopyBtn" onclick="copyReverse()" disabled>复制反向</button>
                     </div>
 
                     <div class="button-group">
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);" onclick="reverseConvert()">⬅️ 反向</button>
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);" id="sqlBtn" onclick="generateSQL()" disabled>SQL</button>
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);" id="prefixBtn" onclick="extractPrefix()" disabled>前 N 位</button>
-                    </div>
-
-                    <div class="button-group">
-                        <button class="copy-btn" id="reverseCopyBtn" onclick="copyReverse()" disabled>复制反向</button>
-                        <button class="copy-btn" id="copyBtn" onclick="copyOutput()" disabled>复制逗号</button>
-                        <button class="copy-btn" id="sqlCopyBtn" onclick="copySql()" disabled>复制 SQL</button>
-                        <button class="copy-btn" id="prefixCopyBtn" onclick="copyPrefix()" disabled>复制前N</button>
-                    </div>
-
-                    <div class="button-group">
-                        <button class="clear-btn" onclick="clearAll()">清 空</button>
-                    </div>
-                </div>
-
-                <div class="panel">
-                    <div class="panel-title">🔢 区间分解</div>
-
-                    <div class="section">
-                        <label for="rangeInput">输入区间：</label>
-                        <textarea id="rangeInput" placeholder="例如：IT3879-IT3909&#10;每行一个&#10;拆分成两列，可直接粘贴到 Excel"></textarea>
-                    </div>
-
-                    <div class="section">
-                        <label for="rangeOutput">分解结果（两列，Tab 分隔）：</label>
-                        <textarea id="rangeOutput" readonly placeholder="分解后的两列 ID 将显示在这里，直接粘贴到 Excel 即可分到两列"></textarea>
-                    </div>
-
-                    <div class="button-group">
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #7b1fa2 0%, #4a148c 100%);" onclick="expandRange()">分 解</button>
-                        <button class="copy-btn" id="rangeCopyBtn" onclick="copyRange()" disabled>复 制</button>
-                        <button class="clear-btn" onclick="clearRange()">清 空</button>
+                        <button class="copy-btn colored cp-prefix" id="prefixCopyBtn" onclick="copyPrefix()" disabled>复制前N位</button>
+                        <button class="copy-btn colored cp-col" id="colCopyBtn" onclick="copyCol()" disabled>复制表格</button>
                     </div>
                 </div>
             </div>
@@ -422,45 +457,26 @@
                 </div>
 
                 <div class="panel">
-                    <div class="panel-title">📅 日期格式转换</div>
+                    <div class="panel-title">📅 日期 / 时间转换</div>
 
                     <div class="section">
-                        <label for="dateInput">输入（M/D/YYYY）：</label>
-                        <textarea id="dateInput" placeholder="例如：8/5/2026（每行一个）"></textarea>
+                        <label for="dtInput">输入：</label>
+                        <textarea id="dtInput" placeholder="日期：8/5/2026 · 时间：15:00 或 3pm（每行一个）"></textarea>
                     </div>
 
                     <div class="section">
-                        <label for="dateOutput">输出（YYYY-M-D）：</label>
-                        <textarea id="dateOutput" readonly placeholder="转换结果"></textarea>
+                        <label for="dtOutput">输出：</label>
+                        <textarea id="dtOutput" readonly placeholder="转换结果"></textarea>
                     </div>
 
                     <div class="button-group">
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #e91e63 0%, #c2185b 100%);" onclick="convertDate()">转 换</button>
-                        <button class="copy-btn" id="dateCopyBtn" onclick="copyDate()" disabled>复 制</button>
-                        <button class="clear-btn" onclick="clearDate()">清 空</button>
-                    </div>
-                </div>
-
-                <div class="panel">
-                    <div class="panel-title">🕐 时间格式转换</div>
-
-                    <div class="section">
-                        <label for="timeInput">输入（24h 或 12h）：</label>
-                        <textarea id="timeInput" placeholder="例如：15:00 或 3pm（每行一个）"></textarea>
-                    </div>
-
-                    <div class="section">
-                        <label for="timeOutput">输出：</label>
-                        <textarea id="timeOutput" readonly placeholder="转换结果"></textarea>
-                    </div>
-
-                    <div class="button-group">
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);" onclick="convertTo12Hour()">24h → 12h</button>
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #009688 0%, #00695c 100%);" onclick="convertTo24Hour()">12h → 24h</button>
+                        <button class="convert-btn" style="background: linear-gradient(135deg, #e91e63 0%, #c2185b 100%);" onclick="convertDate()" title="M/D/YYYY → YYYY-M-D">日 期</button>
+                        <button class="convert-btn" style="background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);" onclick="convertTo12Hour()" title="24 小时制 → 12 小时制">24h → 12h</button>
+                        <button class="convert-btn" style="background: linear-gradient(135deg, #009688 0%, #00695c 100%);" onclick="convertTo24Hour()" title="12 小时制 → 24 小时制">12h → 24h</button>
                     </div>
                     <div class="button-group">
-                        <button class="copy-btn" id="timeCopyBtn" onclick="copyTime()" disabled>复 制</button>
-                        <button class="clear-btn" onclick="clearTime()">清 空</button>
+                        <button class="copy-btn" id="dtCopyBtn" onclick="copyDt()" disabled>复 制</button>
+                        <button class="clear-btn" onclick="clearDt()">清 空</button>
                     </div>
                 </div>
             </div>
@@ -470,86 +486,77 @@
     <script>
         let currentIds = []; // 存储当前的ID列表
 
-        function convertIds() {
-            const input = document.getElementById('input').value;
-            const output = document.getElementById('output');
-            const copyBtn = document.getElementById('copyBtn');
-            const dedupBtn = document.getElementById('dedupBtn');
-            const sqlBtn = document.getElementById('sqlBtn');
-            const prefixBtn = document.getElementById('prefixBtn');
-            const stats = document.getElementById('stats');
-
-            // 分割并清理
-            currentIds = input
+        // 从输入框解析出 ID 列表（每行一个，去掉空行）
+        function parseInputIds() {
+            return document.getElementById('input').value
                 .split('\n')
                 .map(id => id.trim())
                 .filter(id => id !== '');
+        }
 
-            if (currentIds.length === 0) {
-                output.value = '';
-                copyBtn.disabled = true;
-                dedupBtn.disabled = true;
-                sqlBtn.disabled = true;
-                prefixBtn.disabled = true;
+        // 输入框 / 去重勾选 / 位数 一变，所有输出框一起重算
+        // （全部自动生成，不再有「转换 / 去重 / 反向 / SQL / 前 N 位」这些按钮）
+        function refreshAll() {
+            const ids = parseInputIds();
+            const dedup = document.getElementById('dedupChk').checked;
+            const list = dedup ? [...new Set(ids)] : ids;
+            currentIds = list;
+
+            // 逗号分隔
+            document.getElementById('output').value = list.join(',');
+            // 竖排输出（反向：逗号 → 每行一个）
+            document.getElementById('verticalOutput').value = list.join('\n');
+            // SQL 格式：'1','2','3'
+            document.getElementById('sqlOutput').value = list.map(id => `'${id}'`).join(',');
+            // 取前 N 位（竖排、不去重）
+            const n = parseInt(document.getElementById('prefixLength').value) || 6;
+            document.getElementById('prefixOutput').value = ids.map(id => id.substring(0, n)).join('\n');
+            // 分列输出（自己管 colCopyBtn）
+            buildColumnOutput();
+
+            // 复制按钮：有内容才能点
+            const has = ids.length > 0;
+            ['copyBtn', 'sqlCopyBtn', 'reverseCopyBtn'].forEach(id => {
+                document.getElementById(id).disabled = !has;
+            });
+            document.getElementById('prefixCopyBtn').disabled = !has;
+
+            // 统计信息
+            const stats = document.getElementById('stats');
+            if (ids.length === 0) {
                 stats.classList.remove('show');
+            } else {
+                showStats(ids.length, list.length, ids.length - list.length);
+            }
+        }
+
+        // 「分列输出」：把输入的每一行按「空格 / Tab / 全角空格 / 连字符 -」拆成若干列，用 Tab 连起来，
+        // 整块可直接粘进 Excel 自动成列。
+        // 2026-10-15 合并了原来的「区间分解」——那块按 - 拆两列（IT3879-IT3909 → 两列），现在统一走这里。
+        // 原则：贴什么就转什么——原样拆列，不补表头、不加任何内容。
+        // 跟着输入框实时更新（和「Excel 转 ｜ 分隔」一样，贴入即转换，不用点按钮）。
+        function buildColumnOutput() {
+            const out = document.getElementById('colOutput');
+            const copyBtn = document.getElementById('colCopyBtn');
+            const lines = document.getElementById('input').value
+                .split('\n')
+                .map(line => line.trim())
+                .filter(line => line !== '');
+
+            if (lines.length === 0) {
+                out.value = '';
+                copyBtn.disabled = true;
                 return;
             }
 
-            // 转换为逗号分隔
-            const result = currentIds.join(',');
-            output.value = result;
+            // 默认：空格 / Tab / 全角空格 / 连字符 - 都当列分隔
+            // 勾了「只按连字符 - 拆」：只按 - 拆，空格/Tab 原样保留（多词的名字不会被拆开）
+            const hyphenOnly = document.getElementById('colHyphenOnly').checked;
+            const splitter = hyphenOnly ? /-/ : /[\s　\-]+/;
+            out.value = lines
+                .map(line => line.split(splitter).map(s => s.trim()).filter(Boolean).join('\t'))
+                .join('\n');
             copyBtn.disabled = false;
-            dedupBtn.disabled = false;
-            sqlBtn.disabled = false;
-            prefixBtn.disabled = false;
-
-            // 显示统计信息
-            showStats(currentIds.length, new Set(currentIds).size);
-        }
-
-        function dedupIds() {
-            if (currentIds.length === 0) return;
-
-            // 去重
-            const uniqueIds = [...new Set(currentIds)];
-            const duplicateCount = currentIds.length - uniqueIds.length;
-
-            // 更新输出
-            const output = document.getElementById('output');
-            output.value = uniqueIds.join(',');
-            currentIds = uniqueIds;
-
-            // 清空 SQL 输出
-            document.getElementById('sqlOutput').value = '';
-            document.getElementById('sqlBtn').disabled = false;
-            document.getElementById('sqlCopyBtn').disabled = true;
-
-            // 更新统计信息
-            showStats(uniqueIds.length, uniqueIds.length, duplicateCount);
-        }
-
-        function generateSQL() {
-            if (currentIds.length === 0) return;
-
-            // 生成 SQL 格式：'1','2','3'
-            const sqlFormat = currentIds.map(id => `'${id}'`).join(',');
-            document.getElementById('sqlOutput').value = sqlFormat;
-            document.getElementById('sqlCopyBtn').disabled = false;
-        }
-
-        function extractPrefix() {
-            if (currentIds.length === 0) return;
-
-            // 获取截取位数
-            const prefixLength = parseInt(document.getElementById('prefixLength').value) || 6;
-
-            // 截取前 N 位并去重
-            const prefixes = currentIds.map(id => id.substring(0, prefixLength));
-            const uniquePrefixes = [...new Set(prefixes)];
-
-            // 输出为逗号分隔格式
-            document.getElementById('prefixOutput').value = uniquePrefixes.join(',');
-            document.getElementById('prefixCopyBtn').disabled = false;
         }
 
         function showStats(total, unique, removed = 0) {
@@ -565,40 +572,6 @@
                 }
             }
             stats.classList.add('show');
-        }
-
-        function reverseConvert() {
-            const output = document.getElementById('output');
-            if (!output.value) return;
-
-            // 只按逗号分割
-            const ids = output.value
-                .split(',')
-                .map(id => id.trim())
-                .filter(id => id !== '');
-
-            if (ids.length === 0) {
-                document.getElementById('input').value = '';
-                document.getElementById('reverseCopyBtn').disabled = true;
-                return;
-            }
-
-            // 转换为竖排格式
-            const result = ids.join('\n');
-            document.getElementById('input').value = result;
-            document.getElementById('reverseCopyBtn').disabled = false;
-        }
-
-        function reverseFromInput() {
-            const input = document.getElementById('input');
-            const output = document.getElementById('output');
-
-            if (!output.value) {
-                alert('请先在右侧输入逗号分隔的 ID');
-                return;
-            }
-
-            reverseConvert();
         }
 
         function copyOutput() {
@@ -640,10 +613,10 @@
         }
 
         function copyPrefix() {
+            // 「复制前N位」：复制「取前 N 位」那个框
             const prefixOutput = document.getElementById('prefixOutput');
             if (!prefixOutput.value) return;
 
-            // 方法1：使用现代 Clipboard API
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(prefixOutput.value)
                     .then(() => {
@@ -653,27 +626,45 @@
                         fallbackCopy(prefixOutput.value);
                     });
             } else {
-                // 方法2：备用方案（老浏览器）
                 fallbackCopy(prefixOutput.value);
             }
         }
 
-        function copyReverse() {
-            const input = document.getElementById('input');
-            if (!input.value) return;
+        function copyCol() {
+            // 「复制表格」：复制「分列输出」那个框，可直接粘进 Excel
+            const colOutput = document.getElementById('colOutput');
+            if (!colOutput.value) return;
 
-            // 方法1：使用现代 Clipboard API
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(input.value)
+                navigator.clipboard.writeText(colOutput.value)
                     .then(() => {
                         showCopySuccess();
                     })
                     .catch(() => {
-                        fallbackCopy(input.value);
+                        fallbackCopy(colOutput.value);
+                    });
+            } else {
+                fallbackCopy(colOutput.value);
+            }
+        }
+
+        function copyReverse() {
+            // 「复制反向」：复制「竖排输出」那个框
+            const verticalOutput = document.getElementById('verticalOutput');
+            if (!verticalOutput.value) return;
+
+            // 方法1：使用现代 Clipboard API
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(verticalOutput.value)
+                    .then(() => {
+                        showCopySuccess();
+                    })
+                    .catch(() => {
+                        fallbackCopy(verticalOutput.value);
                     });
             } else {
                 // 方法2：备用方案（老浏览器）
-                fallbackCopy(input.value);
+                fallbackCopy(verticalOutput.value);
             }
         }
 
@@ -702,15 +693,13 @@
         function clearAll() {
             document.getElementById('input').value = '';
             document.getElementById('output').value = '';
+            document.getElementById('verticalOutput').value = '';
             document.getElementById('sqlOutput').value = '';
             document.getElementById('prefixOutput').value = '';
-            document.getElementById('copyBtn').disabled = true;
-            document.getElementById('dedupBtn').disabled = true;
-            document.getElementById('sqlBtn').disabled = true;
-            document.getElementById('sqlCopyBtn').disabled = true;
-            document.getElementById('prefixBtn').disabled = true;
-            document.getElementById('prefixCopyBtn').disabled = true;
-            document.getElementById('reverseCopyBtn').disabled = true;
+            document.getElementById('colOutput').value = '';
+            ['copyBtn', 'sqlCopyBtn', 'reverseCopyBtn', 'prefixCopyBtn', 'colCopyBtn'].forEach(id => {
+                document.getElementById(id).disabled = true;
+            });
             document.getElementById('successMsg').style.display = 'none';
             document.getElementById('stats').classList.remove('show');
             currentIds = [];
@@ -724,9 +713,9 @@
 
         // 日期格式转换：8/5/2026 → 2026-8-5
         function convertDate() {
-            const input = document.getElementById('dateInput').value;
-            const output = document.getElementById('dateOutput');
-            const copyBtn = document.getElementById('dateCopyBtn');
+            const input = document.getElementById('dtInput').value;
+            const output = document.getElementById('dtOutput');
+            const copyBtn = document.getElementById('dtCopyBtn');
 
             const lines = input
                 .split('\n')
@@ -755,30 +744,30 @@
             copyBtn.disabled = false;
         }
 
-        function copyDate() {
-            const dateOutput = document.getElementById('dateOutput');
-            if (!dateOutput.value) return;
+        function copyDt() {
+            const dtOutput = document.getElementById('dtOutput');
+            if (!dtOutput.value) return;
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(dateOutput.value)
+                navigator.clipboard.writeText(dtOutput.value)
                     .then(() => showCopySuccess())
-                    .catch(() => fallbackCopy(dateOutput.value));
+                    .catch(() => fallbackCopy(dtOutput.value));
             } else {
-                fallbackCopy(dateOutput.value);
+                fallbackCopy(dtOutput.value);
             }
         }
 
-        function clearDate() {
-            document.getElementById('dateInput').value = '';
-            document.getElementById('dateOutput').value = '';
-            document.getElementById('dateCopyBtn').disabled = true;
+        function clearDt() {
+            document.getElementById('dtInput').value = '';
+            document.getElementById('dtOutput').value = '';
+            document.getElementById('dtCopyBtn').disabled = true;
         }
 
         // 时间格式转换：24小时制 → 12小时制 (12:00 → 12pm, 15:00 → 3pm)
         function convertTo12Hour() {
-            const input = document.getElementById('timeInput').value;
-            const output = document.getElementById('timeOutput');
-            const copyBtn = document.getElementById('timeCopyBtn');
+            const input = document.getElementById('dtInput').value;
+            const output = document.getElementById('dtOutput');
+            const copyBtn = document.getElementById('dtCopyBtn');
 
             const lines = input
                 .split('\n')
@@ -829,9 +818,9 @@
 
         // 时间格式转换：12小时制 → 24小时制 (12pm → 12:00, 3pm → 15:00)
         function convertTo24Hour() {
-            const input = document.getElementById('timeInput').value;
-            const output = document.getElementById('timeOutput');
-            const copyBtn = document.getElementById('timeCopyBtn');
+            const input = document.getElementById('dtInput').value;
+            const output = document.getElementById('dtOutput');
+            const copyBtn = document.getElementById('dtCopyBtn');
 
             const lines = input
                 .split('\n')
@@ -869,87 +858,12 @@
             copyBtn.disabled = false;
         }
 
-        function copyTime() {
-            const timeOutput = document.getElementById('timeOutput');
-            if (!timeOutput.value) return;
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(timeOutput.value)
-                    .then(() => showCopySuccess())
-                    .catch(() => fallbackCopy(timeOutput.value));
-            } else {
-                fallbackCopy(timeOutput.value);
-            }
-        }
-
-        function clearTime() {
-            document.getElementById('timeInput').value = '';
-            document.getElementById('timeOutput').value = '';
-            document.getElementById('timeCopyBtn').disabled = true;
-        }
-
-        // 区间分解：IT3879-IT3909 → IT3879 和 IT3909（两端拆分为两列，用 Tab 分隔可粘贴到 Excel 两列）
-        function expandRange() {
-            const input = document.getElementById('rangeInput').value;
-            const output = document.getElementById('rangeOutput');
-            const copyBtn = document.getElementById('rangeCopyBtn');
-
-            const lines = input
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line !== '');
-
-            if (lines.length === 0) {
-                output.value = '';
-                copyBtn.disabled = true;
-                return;
-            }
-
-            const rows = [];
-            for (const line of lines) {
-                // 按 - 分割成两部分
-                const parts = line.split('-').map(p => p.trim()).filter(p => p !== '');
-                if (parts.length >= 2) {
-                    // 用 Tab 分隔（粘贴到 Excel 会分成两列）
-                    rows.push(parts.join('\t'));
-                } else {
-                    rows.push(line);
-                }
-            }
-
-            output.value = rows.join('\n');
-            copyBtn.disabled = rows.length === 0;
-        }
-
-        function copyRange() {
-            const rangeOutput = document.getElementById('rangeOutput');
-            if (!rangeOutput.value) return;
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(rangeOutput.value)
-                    .then(() => showCopySuccess())
-                    .catch(() => fallbackCopy(rangeOutput.value));
-            } else {
-                fallbackCopy(rangeOutput.value);
-            }
-        }
-
-        function clearRange() {
-            document.getElementById('rangeInput').value = '';
-            document.getElementById('rangeOutput').value = '';
-            document.getElementById('rangeCopyBtn').disabled = true;
-        }
-
-        // 回车快速转换
-        document.getElementById('input').addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 'Enter') {
-                convertIds();
-            }
-        });
+        // 输入框一有变化就把所有输出重算一遍（逗号 / 竖排 / SQL / 前 N 位 / 分列）
+        document.getElementById('input').addEventListener('input', refreshAll);
 
         document.getElementById('output').addEventListener('keydown', (e) => {
             if (e.ctrlKey && e.key === 'Enter') {
-                reverseConvert();
+                copyOutput();
             }
         });
 
