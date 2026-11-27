@@ -364,8 +364,8 @@
                     <div class="panel-title">📋 ID 转换</div>
 
                     <div class="section">
-                        <label for="input">输入 ID（竖排）：</label>
-                        <textarea id="input" placeholder="请粘贴竖排的 ID，每行一个（贴入即自动转换，不用点按钮）"></textarea>
+                        <label for="input">输入 ID（竖排或逗号分隔均可）：</label>
+                        <textarea id="input" placeholder="竖排（每行一个）或逗号分隔都可以，换行 / 逗号 / 分号都认（贴入即自动转换，不用点按钮）"></textarea>
                         <div class="button-group" style="margin-top: 8px;">
                             <button class="clear-btn" onclick="clearAll()">清 空</button>
                         </div>
@@ -385,8 +385,8 @@
                     </div>
 
                     <div class="section">
-                        <label for="verticalOutput">反向（竖排）：</label>
-                        <textarea id="verticalOutput" readonly placeholder="逗号 → 每行一个 ID"></textarea>
+                        <label for="verticalOutput">竖排输出（逗号 → 每行一个）：</label>
+                        <textarea id="verticalOutput" readonly placeholder="逗号 / SQL 粘进来也会转成每行一个 ID"></textarea>
                     </div>
 
                     <div class="section">
@@ -418,7 +418,7 @@
                     <div class="button-group">
                         <button class="copy-btn colored cp-comma" id="copyBtn" onclick="copyOutput()" disabled>复制逗号</button>
                         <button class="copy-btn colored cp-sql" id="sqlCopyBtn" onclick="copySql()" disabled>复制 SQL</button>
-                        <button class="copy-btn colored cp-reverse" id="reverseCopyBtn" onclick="copyReverse()" disabled>复制反向</button>
+                        <button class="copy-btn colored cp-reverse" id="reverseCopyBtn" onclick="copyReverse()" disabled>复制竖排</button>
                     </div>
 
                     <div class="button-group">
@@ -486,11 +486,12 @@
     <script>
         let currentIds = []; // 存储当前的ID列表
 
-        // 从输入框解析出 ID 列表（每行一个，去掉空行）
+        // 从输入框解析出 ID 列表（换行、逗号、分号、Tab 都算分隔，去掉空项）
+        // 竖排 / 逗号 / SQL 三种写法贴进来都能识别；SQL 里的单双引号会一并去掉
         function parseInputIds() {
             return document.getElementById('input').value
-                .split('\n')
-                .map(id => id.trim())
+                .split(/[\r\n,，;；\t]+/)
+                .map(id => id.trim().replace(/^['"`]+|['"`]+$/g, '').trim())
                 .filter(id => id !== '');
         }
 
@@ -703,6 +704,10 @@
             document.getElementById('successMsg').style.display = 'none';
             document.getElementById('stats').classList.remove('show');
             currentIds = [];
+
+            // 顺带清空右栏「playid转链接」的输入（结果区域会回到空态）
+            document.getElementById('linkGenInput').value = '';
+            renderLinkGen();
         }
 
         function clearReverse() {
