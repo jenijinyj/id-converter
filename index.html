@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ID 转换工具</title>
+    <title>运营工具箱</title>
     <style>
         * {
             margin: 0;
@@ -179,8 +179,141 @@
             height: 55px;
             word-break: break-all;
         }
-        #dtInput, #dtOutput {
-            height: 65px;
+        /* ===== PlayID 查询器（嵌在右栏底部）===== */
+        .pid-search {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        .pid-search svg {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            color: #a0aec0;
+            pointer-events: none;
+        }
+        .pid-search input {
+            width: 100%;
+            padding: 10px 12px 10px 36px;
+            font-size: 13px;
+            font-family: inherit;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 8px;
+            background: #fafbfc;
+            color: #2d3748;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .pid-search input:focus {
+            border-color: #667eea;
+            background: #fff;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .pid-count {
+            font-size: 11px;
+            color: #718096;
+            margin-bottom: 8px;
+            min-height: 15px;
+        }
+        .pid-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 420px;
+            overflow-y: auto;
+        }
+        .pid-card {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f7fafc;
+            border-radius: 8px;
+            padding: 8px 10px;
+        }
+        .pid-name {
+            flex: 1;
+            min-width: 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #2d3748;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .pid-region {
+            display: inline-block;
+            margin-right: 5px;
+            padding: 0 5px;
+            border-radius: 4px;
+            background: #eef2ff;
+            color: #4f46e5;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            vertical-align: 1px;
+        }
+        .pid-id {
+            font-family: 'SF Mono', 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            color: #4c51bf;
+            background: #eef2ff;
+            border: none;
+            border-radius: 6px;
+            padding: 5px 8px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.15s;
+        }
+        .pid-id:hover { background: #e0e7ff; }
+        .pid-open {
+            font-size: 12px;
+            font-weight: 600;
+            color: #fff;
+            text-decoration: none;
+            padding: 6px 10px;
+            border-radius: 7px;
+            white-space: nowrap;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            box-shadow: 0 2px 6px rgba(102, 126, 234, 0.3);
+            transition: all 0.2s;
+        }
+        .pid-open:hover {
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transform: translateY(-1px);
+        }
+        .pid-empty {
+            text-align: center;
+            padding: 22px 10px;
+            color: #a0aec0;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+        .pid-panel mark {
+            background: #fef08a;
+            border-radius: 2px;
+            padding: 0 2px;
+        }
+        .pid-toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #1e1b4b;
+            color: #fff;
+            padding: 9px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            opacity: 0;
+            transition: all 0.3s ease;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .pid-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
         }
         /* 分列输出框加高一点，让左右两栏的底部大致对齐 */
         #colOutput {
@@ -349,12 +482,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>📝 ID 转换工具</h1>
-            <div class="subtitle">ID 格式转换 · 日期时间转换 · 分列输出 · Excel 转 ｜</div>
+            <h1>🧰 运营工具箱</h1>
+            <div class="subtitle">ID 格式转换 · 分列输出 · Excel 转 ｜ · PlayID 查询</div>
         </div>
 
         <div class="info">
-            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）与分列输出 · 右栏 playid 转链接、Excel 转 ｜、日期/时间转换
+            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）与分列输出 · 右栏 Excel 转 ｜、playid 转链接、PlayID 查询器
         </div>
 
         <div class="main-layout">
@@ -428,7 +561,7 @@
                 </div>
             </div>
 
-            <!-- 右栏：日期和时间转换 -->
+            <!-- 右栏：playid 转链接 → Excel 转 ｜ → 条款转 <br> 单行 → PlayID 查询器 -->
             <div class="column">
                 <div class="panel link-gen">
                     <div class="panel-title">🔗 playid转链接</div>
@@ -457,27 +590,31 @@
                 </div>
 
                 <div class="panel">
-                    <div class="panel-title">📅 日期 / 时间转换</div>
+                    <div class="panel-title">📄 条款转 &lt;br&gt; 单行</div>
 
                     <div class="section">
-                        <label for="dtInput">输入：</label>
-                        <textarea id="dtInput" placeholder="日期：8/5/2026 · 时间：15:00 或 3pm（每行一个）"></textarea>
+                        <label for="clauseInput">粘贴条款（每条第 1 行，1. / 2. / 3. …）：</label>
+                        <textarea id="clauseInput" placeholder="1. 优惠码有效期: ...&#10;2. 优惠码适用平台: ...&#10;3. ..."></textarea>
                     </div>
 
                     <div class="section">
-                        <label for="dtOutput">输出：</label>
-                        <textarea id="dtOutput" readonly placeholder="转换结果"></textarea>
+                        <label for="clauseOutput">结果（单行，用 &lt;br&gt; 分隔）：</label>
+                        <textarea id="clauseOutput" readonly placeholder="转换结果"></textarea>
                     </div>
 
                     <div class="button-group">
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #e91e63 0%, #c2185b 100%);" onclick="convertDate()" title="M/D/YYYY → YYYY-M-D">日 期</button>
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);" onclick="convertTo12Hour()" title="24 小时制 → 12 小时制">24h → 12h</button>
-                        <button class="convert-btn" style="background: linear-gradient(135deg, #009688 0%, #00695c 100%);" onclick="convertTo24Hour()" title="12 小时制 → 24 小时制">12h → 24h</button>
+                        <button class="copy-btn" id="clauseCopyBtn" onclick="copyClause()" disabled>复 制</button>
+                        <button class="clear-btn" onclick="clearClause()">清 空</button>
                     </div>
-                    <div class="button-group">
-                        <button class="copy-btn" id="dtCopyBtn" onclick="copyDt()" disabled>复 制</button>
-                        <button class="clear-btn" onclick="clearDt()">清 空</button>
+                </div>
+                <div class="panel pid-panel">
+                    <div class="panel-title">🔍 PlayID 查询器</div>
+                    <div class="pid-search">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.803 5.803a7.5 7.5 0 009.999 9.999z" /></svg>
+                        <input type="text" id="pidSearch" placeholder="输入名称模糊搜索，如 DBS BAU / SQ / MEGA / Air-China" autocomplete="off" spellcheck="false">
                     </div>
+                    <div class="pid-count" id="pidCount"></div>
+                    <div class="pid-list" id="pidList"></div>
                 </div>
             </div>
         </div>
@@ -716,153 +853,6 @@
             document.getElementById('successMsg').style.display = 'none';
         }
 
-        // 日期格式转换：8/5/2026 → 2026-8-5
-        function convertDate() {
-            const input = document.getElementById('dtInput').value;
-            const output = document.getElementById('dtOutput');
-            const copyBtn = document.getElementById('dtCopyBtn');
-
-            const lines = input
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line !== '');
-
-            if (lines.length === 0) {
-                output.value = '';
-                copyBtn.disabled = true;
-                return;
-            }
-
-            const results = lines.map(line => {
-                // 匹配 M/D/YYYY 格式
-                const parts = line.split('/');
-                if (parts.length === 3) {
-                    const month = parts[0].trim();
-                    const day = parts[1].trim();
-                    const year = parts[2].trim();
-                    return `${year}-${month}-${day}`;
-                }
-                return line; // 格式不匹配则原样返回
-            });
-
-            output.value = results.join('\n');
-            copyBtn.disabled = false;
-        }
-
-        function copyDt() {
-            const dtOutput = document.getElementById('dtOutput');
-            if (!dtOutput.value) return;
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(dtOutput.value)
-                    .then(() => showCopySuccess())
-                    .catch(() => fallbackCopy(dtOutput.value));
-            } else {
-                fallbackCopy(dtOutput.value);
-            }
-        }
-
-        function clearDt() {
-            document.getElementById('dtInput').value = '';
-            document.getElementById('dtOutput').value = '';
-            document.getElementById('dtCopyBtn').disabled = true;
-        }
-
-        // 时间格式转换：24小时制 → 12小时制 (12:00 → 12pm, 15:00 → 3pm)
-        function convertTo12Hour() {
-            const input = document.getElementById('dtInput').value;
-            const output = document.getElementById('dtOutput');
-            const copyBtn = document.getElementById('dtCopyBtn');
-
-            const lines = input
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line !== '');
-
-            if (lines.length === 0) {
-                output.value = '';
-                copyBtn.disabled = true;
-                return;
-            }
-
-            const results = lines.map(line => {
-                // 匹配 HH:MM 格式
-                const match = line.match(/^(\d{1,2}):(\d{2})$/);
-                if (!match) return line;
-
-                let hour = parseInt(match[1]);
-                const minute = match[2];
-
-                if (hour < 0 || hour > 23) return line;
-
-                let period, displayHour;
-                if (hour === 0) {
-                    displayHour = 12;
-                    period = 'am';
-                } else if (hour === 12) {
-                    displayHour = 12;
-                    period = 'pm';
-                } else if (hour > 12) {
-                    displayHour = hour - 12;
-                    period = 'pm';
-                } else {
-                    displayHour = hour;
-                    period = 'am';
-                }
-
-                // 分钟为 00 时省略
-                if (minute === '00') {
-                    return `${displayHour}${period}`;
-                }
-                return `${displayHour}:${minute}${period}`;
-            });
-
-            output.value = results.join('\n');
-            copyBtn.disabled = false;
-        }
-
-        // 时间格式转换：12小时制 → 24小时制 (12pm → 12:00, 3pm → 15:00)
-        function convertTo24Hour() {
-            const input = document.getElementById('dtInput').value;
-            const output = document.getElementById('dtOutput');
-            const copyBtn = document.getElementById('dtCopyBtn');
-
-            const lines = input
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line !== '');
-
-            if (lines.length === 0) {
-                output.value = '';
-                copyBtn.disabled = true;
-                return;
-            }
-
-            const results = lines.map(line => {
-                // 匹配 12小时制格式：12pm / 3pm / 12:30pm / 3:45am
-                const match = line.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm|AM|PM)$/);
-                if (!match) return line;
-
-                let hour = parseInt(match[1]);
-                const minute = match[2] || '00';
-                const period = match[3].toLowerCase();
-
-                if (hour < 1 || hour > 12) return line;
-
-                let hour24;
-                if (period === 'am') {
-                    hour24 = (hour === 12) ? 0 : hour;
-                } else {
-                    hour24 = (hour === 12) ? 12 : hour + 12;
-                }
-
-                return `${String(hour24).padStart(2, '0')}:${minute}`;
-            });
-
-            output.value = results.join('\n');
-            copyBtn.disabled = false;
-        }
-
         // 输入框一有变化就把所有输出重算一遍（逗号 / 竖排 / SQL / 前 N 位 / 分列）
         document.getElementById('input').addEventListener('input', refreshAll);
 
@@ -981,7 +971,183 @@
             document.getElementById('pipeCopyBtn').disabled = true;
         }
 
+        // ========== 条款转 <br> 单行 ==========
+        function joinClause(a, b) {
+            if (!a) return b;
+            const needsSpace = /[A-Za-z0-9.,;:!?)\]']$/.test(a) && /^[A-Za-z0-9(]/.test(b);
+            return a + (needsSpace ? ' ' : '') + b;
+        }
+        // 识别一行开头的编号：支持 "1." "1)" "1、" "1.1" 以及不带点的 "1 内容"
+        function parseClauseLabel(line, prevTop) {
+            // 先认带子编号的 "1.1 / 1.1.2"（否则第一个点会被当成标点）
+            let m = line.match(/^(\d{1,2}(?:\.\d{1,2})+)\s*[.)、）]?\s*(.*)$/);
+            if (m) return { num: m[1], text: m[2] };
+            m = line.match(/^(\d{1,2})\s*[.)、）]\s*(.*)$/);
+            if (m) return { num: m[1], text: m[2] };
+            // 不带点的 "1 The Promo Code"：只认第一行，或序号正好接上一条的
+            m = line.match(/^(\d{1,2})\s+(.+)$/);
+            if (m) {
+                const n = parseInt(m[1], 10);
+                if (prevTop === null || n === prevTop + 1) return { num: m[1], text: m[2] };
+            }
+            return null;
+        }
+        function convertClause() {
+            const input = document.getElementById('clauseInput');
+            const out = document.getElementById('clauseOutput');
+            const btn = document.getElementById('clauseCopyBtn');
+            const raw = input.value;
+            if (!raw.trim()) { out.value = ''; btn.disabled = true; return; }
+
+            // 先把已有的 <br> 当成换行，再统一按行处理
+            const text = raw.replace(/<br\s*\/?>/gi, '\n').replace(/\r\n?/g, '\n');
+            const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+
+            // 有编号才按条款拆分；完全没有编号时每行算一条
+            const first = lines[0] || '';
+            const hasNumbered = lines.some(l => /^\d{1,2}(?:\.\d{1,2})*\s*[.)、）]/.test(l))
+                || /^\d{1,2}\s+\S/.test(first);
+
+            const items = [];
+            if (!hasNumbered) {
+                lines.forEach((l, i) => items.push({ num: String(i + 1), text: l }));
+            } else {
+                let cur = null, prevTop = null;
+                lines.forEach(line => {
+                    const lab = parseClauseLabel(line, prevTop);
+                    if (lab) {
+                        if (cur) items.push(cur);
+                        cur = { num: lab.num, text: lab.text };
+                        prevTop = parseInt(lab.num.split('.')[0], 10);
+                    } else if (cur) {
+                        // 同一条款被 Excel 硬换行拆开：接回上一条
+                        cur.text = joinClause(cur.text, line);
+                    } else {
+                        items.push({ num: String(items.length + 1), text: line });
+                        prevTop = items.length;
+                    }
+                });
+                if (cur) items.push(cur);
+            }
+
+            // 1 → "1."；1.1 保持 "1.1"（不再多加一个点）
+            const result = items.map(it => {
+                const label = it.num.indexOf('.') >= 0 ? it.num : it.num + '.';
+                return label + ' ' + it.text.trim();
+            }).join('<br>');
+            out.value = result;
+            btn.disabled = !result;
+        }
+        function copyClause() {
+            const out = document.getElementById('clauseOutput');
+            if (!out.value) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(out.value).then(showCopySuccess).catch(() => fallbackCopy(out.value));
+            } else {
+                fallbackCopy(out.value);
+            }
+        }
+        function clearClause() {
+            document.getElementById('clauseInput').value = '';
+            document.getElementById('clauseOutput').value = '';
+            document.getElementById('clauseCopyBtn').disabled = true;
+        }
+        document.getElementById('clauseInput').addEventListener('input', convertClause);
+
         document.getElementById('pipeInput').addEventListener('input', convertToPipe);
+        // ========== PlayID 查询器（由 playid查询器.html 合并进来）==========
+        // 名称模糊搜索，点 ID 复制，点「打开」跳后台；数据是原来那份，没动
+        const PID_DATA = [{"id":"39299-132771","name":"DBS_BAU_ALL"},{"id":"39299-132778","name":"DBS_BAU_F"},{"id":"39299-132785","name":"DBS_BAU_H"},{"id":"39299-133002","name":"DBS_BAU_NEW"},{"id":"39481-132946","name":"DBS_MON_1"},{"id":"39481-132953","name":"DBS_MON_2"},{"id":"39453-132792","name":"CITI_BAU_ALL"},{"id":"39453-132799","name":"CITI_BAU_F"},{"id":"39453-132806","name":"CITI_BAU_H"},{"id":"39453-133009","name":"CITI_BAU_NEW"},{"id":"39488-132967","name":"CITI_FRI_1"},{"id":"39488-132974","name":"CITI_FRI_2"},{"id":"39460-132834","name":"OCBC_BAU_ALL"},{"id":"39460-132848","name":"OCBC_BAU_F"},{"id":"39460-132855","name":"OCBC_BAU_H"},{"id":"39460-133023","name":"OCBC_BAU_NEW"},{"id":"39460-158069","name":"OCBC_WED_1"},{"id":"39460-158076","name":"OCBC_WED_2"},{"id":"39467-132862","name":"HSBC_BAU_ALL"},{"id":"39467-132869","name":"HSBC_BAU_F"},{"id":"39467-132876","name":"HSBC_BAU_H"},{"id":"39495-132981","name":"HSBC_THU_1"},{"id":"39495-132988","name":"HSBC_THU_2"},{"id":"39474-132883","name":"DCS_BAU_ALL"},{"id":"39474-132890","name":"DCS_BAU_F"},{"id":"39474-132897","name":"DCS_BAU_H"},{"id":"39474-158902","name":"DCS_Japan"},{"id":"39474-158909","name":"DCS_Japan_F"},{"id":"39474-158916","name":"DCS_Japan_H"},{"id":"40223-135823","name":"UOB_BAU_ALL"},{"id":"40223-135837","name":"UOB_BAU_F"},{"id":"40223-135844","name":"UOB_BAU_H"},{"id":"40223-135830","name":"UOB_UTC7"},{"id":"40657-136467","name":"SCB_BAU_ALL"},{"id":"40657-136474","name":"SCB_BAU_F"},{"id":"40657-136481","name":"SCB_BAU_H"},{"id":"39299-142998","name":"DBS_China_1"},{"id":"39299-148353","name":"DBS_China_2"},{"id":"39299-143005","name":"DBS_China_F"},{"id":"39299-143012","name":"DBS_China_H"},{"id":"40629-144706","name":"SG_TH_1"},{"id":"40629-161030","name":"SG_TH_2"},{"id":"40629-144713","name":"SG_TH_F"},{"id":"40629-144720","name":"SG_TH_H"},{"id":"40636-142018","name":"TH_F1","region":"my"},{"id":"40636-161002","name":"TH_F2","region":"my"},{"id":"40636-142025","name":"TH_H1","region":"my"},{"id":"40636-161009","name":"TH_H2","region":"my"},{"id":"40538-142872","name":"TH_H_1","region":"id"},{"id":"40538-142865","name":"TH_H_2","region":"id"},{"id":"39341-143397","name":"SG_JP_1"},{"id":"39341-160519","name":"SG_JP_2"},{"id":"39341-149375","name":"SG_JP_F"},{"id":"39341-149382","name":"SG_JP_H"},{"id":"39355-146911","name":"JP_1","region":"my"},{"id":"39355-164740","name":"JP_2","region":"my"},{"id":"39348-142928","name":"JP_F_1","region":"id"},{"id":"39348-142935","name":"JP_H_1","region":"id"},{"id":"39348-165286","name":"JP_F_2","region":"id"},{"id":"39348-165293","name":"JP_H_2","region":"id"},{"id":"41385-153701","name":"SG_VN_1"},{"id":"41371-153715","name":"VN_1","region":"my"},{"id":"41371-181897","name":"VN_2","region":"my"},{"id":"45319-182534","name":"Payday_1","region":"my"},{"id":"45319-149354","name":"Payday_2","region":"my"},{"id":"49995-164551","name":"RHBMC"},{"id":"49988-170431","name":"HSBC_1","region":"my"},{"id":"49988-170438","name":"HSBC_2","region":"my"},{"id":"49988-170445","name":"HSBC_Mega_1","region":"my"},{"id":"49988-170452","name":"HSBC_Mega_2","region":"my"},{"id":"49211-172524","name":"Europe_1","region":"my"},{"id":"40916-179923","name":"JB_hotel_1"},{"id":"40916-196261","name":"JB_hotel_2"},{"id":"40993-145112","name":"Staycation_1","region":"my"},{"id":"40993-167491","name":"Staycation_2","region":"my"},{"id":"41399-145686","name":"Affluent_1","region":"my"},{"id":"41399-143278","name":"Affluent_2","region":"my"},{"id":"42834-159525","name":"TW_1","region":"my"},{"id":"36317-151671","name":"AU_1","region":"my"},{"id":"36317-159546","name":"AU_2","region":"my"},{"id":"44038-154898","name":"ID_1","region":"my"},{"id":"44038-159553","name":"ID_2","region":"my"},{"id":"41364-142893","name":"VN_1","region":"id"},{"id":"41364-142900","name":"VN_2","region":"id"},{"id":"41364-177277","name":"VN_F","region":"id"},{"id":"41364-177284","name":"VN_H","region":"id"},{"id":"42498-144111","name":"OVO_F","region":"id"},{"id":"42498-144118","name":"OVO_H","region":"id"},{"id":"42498-144104","name":"OVO_1","region":"id"},{"id":"42498-165300","name":"OVO_2","region":"id"},{"id":"42498-165713","name":"DANA_F","region":"id"},{"id":"42498-165720","name":"DANA_H","region":"id"},{"id":"50961-168373","name":"SGMY_1","region":"id"},{"id":"50961-177263","name":"SGMY_F","region":"id"},{"id":"50961-177270","name":"SGMY_H","region":"id"},{"id":"19280-59817","name":"GoChina_1","region":"id"},{"id":"19280-59824","name":"GoChina_2","region":"id"},{"id":"36317-138343","name":"AU_1","region":"id"},{"id":"36317-183920","name":"AU_2","region":"id"},{"id":"51094-170473","name":"Bank_Mega","region":"id"},{"id":"51094-170480","name":"Mega_Syariah_F","region":"id"},{"id":"51094-170494","name":"Mega_Syariah_H","region":"id"},{"id":"41260-139589","name":"BCA_MC_World","region":"id"},{"id":"41260-139596","name":"BCA_MC_Black","region":"id"},{"id":"54174-181799","name":"BPI_Mastercard","region":"id"},{"id":"38564-152917","name":"PR","region":"id"},{"id":"49106-160407","name":"Lion","region":"id"},{"id":"38200-150985","name":"Pcity_1","region":"id"},{"id":"38200-142851","name":"Pcity_2","region":"id"},{"id":"38200-150992","name":"Staycation_1","region":"id"},{"id":"38200-142858","name":"Staycation_2","region":"id"},{"id":"42148-142207","name":"WSS_Sat_1"},{"id":"42148-142214","name":"WSS_Sun_1"},{"id":"42148-160547","name":"WSS_Sat_2"},{"id":"42148-160554","name":"WSS_Sun_2"},{"id":"42148-160582","name":"WSS_Sat_3"},{"id":"42148-160589","name":"WSS_Sun_3"},{"id":"42148-160596","name":"WSS_Sat_4"},{"id":"42148-160603","name":"WSS_Sun_4"},{"id":"36317-139127","name":"SG_AU_1"},{"id":"36317-140156","name":"SG_AU_2"},{"id":"36317-139134","name":"SG_AU_F"},{"id":"36317-139141","name":"SG_AU_H"},{"id":"38431-130818","name":"6E Indigo"},{"id":"46628-153211","name":"9G Sun-PhuQuoc-Airways"},{"id":"38438-130825","name":"AC Air-Canada"},{"id":"38445-130832","name":"AF Air-France"},{"id":"38452-130839","name":"AI Air-India"},{"id":"49442-161268","name":"AK AirAsia"},{"id":"38459-130846","name":"BR Eva-Air"},{"id":"38466-130853","name":"CA Air-China"},{"id":"38473-130860","name":"CI China-Airlines"},{"id":"38480-130867","name":"CX Cathay-Pacific"},{"id":"38487-130874","name":"EK Emirates"},{"id":"38494-130881","name":"ET Ethiopian-Airlines"},{"id":"38515-130888","name":"JL Japan-Airlines"},{"id":"38522-130895","name":"JX Starlux-Airlines"},{"id":"38529-130902","name":"KE Korean-Air"},{"id":"38501-167428","name":"LH-LX-OS-SN Lufthansa"},{"id":"38536-130909","name":"MH Malaysia-Airlines"},{"id":"49456-161254","name":"MF Xiamen-Airlines"},{"id":"38543-130916","name":"MU China-Eastern-Airlines"},{"id":"38550-130923","name":"NH All-Nippon-Airways"},{"id":"38557-130930","name":"NZ Air-New-Zealand"},{"id":"38564-130937","name":"PR Philippine-Airlines"},{"id":"38571-130944","name":"QF Qantas-Airways"},{"id":"38578-130951","name":"QR Qatar-Airways"},{"id":"38585-130958","name":"SQ Singapore-Airlines"},{"id":"38592-130965","name":"TG Thai-Airways"},{"id":"38599-130972","name":"TR Scoot"},{"id":"38606-130979","name":"VN Vietnam-Airlines"},{"id":"38403-131350","name":"T evergreen"},{"id":"38403-131364","name":"T MEGA_1"},{"id":"38403-134563","name":"T MEGA_2"},{"id":"38403-131329","name":"P evergreen"},{"id":"38403-179615","name":"P MEGA"},{"id":"38403-131413","name":"CRU all_sku"},{"id":"38403-138371","name":"CRU_stardream"},{"id":"38403-131420","name":"CRU MEGA_1"},{"id":"38403-131336","name":"C evergreen"},{"id":"38403-131385","name":"C MEGA_1"},{"id":"38403-131392","name":"C MEGA_2"},{"id":"38403-131399","name":"C MEGA_3"},{"id":"38403-131406","name":"C MEGA_4"},{"id":"38403-131343","name":"A evergreen"},{"id":"38403-131371","name":"A MEGA_1"},{"id":"38403-131378","name":"A MEGA_2"},{"id":"49218-194945","region":"id","name":"CX CATHAY PACIFIC"},{"id":"50506-194938","region":"id","name":"JT LION AIR"},{"id":"50520-194931","region":"id","name":"JX STARLUX AIRLINES"},{"id":"51052-194924","region":"id","name":"SV SAUDIA"},{"id":"53831-194917","region":"id","name":"MH MALAYSIA AIRLINES"},{"id":"54181-194910","region":"id","name":"SQ SINGAPORE AIRLINES"},{"id":"54335-194903","region":"id","name":"GA GARUDA"},{"id":"55168-194896","region":"id","name":"VN VIETNAM AIRLINES"},{"id":"55847-194889","region":"id","name":"QG CITILINK"},{"id":"56638-194882","region":"id","name":"UL SRILANKAN AIRLINES"},{"id":"47769-200986","region":"my","name":"MH MALAYSIA AIRLINES"},{"id":"50800-200979","region":"my","name":"SV SAUDIA"},{"id":"52361-200972","region":"my","name":"SQ SINGAPORE AIRLINES"},{"id":"52760-200965","region":"my","name":"9G SUN PHUQUOC AIRWAYS"},{"id":"53362-200958","region":"my","name":"VN VIETNAM AIRLINES"},{"id":"53383-200951","region":"my","name":"MF XIAMEN AIRLINES"},{"id":"53404-200944","region":"my","name":"CX CATHAY PACIFIC"},{"id":"55553-200937","region":"my","name":"AC AIR CANADA"},{"id":"55595-200930","region":"my","name":"MU CHINA EASTERN AIRLINES"},{"id":"55609-200923","region":"my","name":"QW QINGDAO AIRLINES"},{"id":"55868-200916","region":"my","name":"BA BRITISH AIRWAYS"},{"id":"56183-200909","region":"my","name":"PR PHILIPPINE AIRLINES"},{"id":"57436-200902","region":"my","name":"FY FIREFLY"},{"id":"57688-200895","region":"my","name":"CI CHINA AIRLINES"},{"id":"58010-200888","region":"my","name":"OD BATIK AIR MALAYSIA"},{"id":"20602-179482","name":"Testing private evergreen"},{"id":"20602-179475","name":"Testing public evergreen"}];
+
+        function pidToast(msg) {
+            let t = document.getElementById('pidToast');
+            if (!t) {
+                t = document.createElement('div');
+                t.id = 'pidToast';
+                t.className = 'pid-toast';
+                document.body.appendChild(t);
+            }
+            t.textContent = msg;
+            t.classList.add('show');
+            clearTimeout(pidToast.timer);
+            pidToast.timer = setTimeout(() => t.classList.remove('show'), 1600);
+        }
+
+        function pidCopy(id) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(id)
+                    .then(() => pidToast('✅ 已复制: ' + id))
+                    .catch(() => { fallbackCopy(id); pidToast('✅ 已复制: ' + id); });
+            } else {
+                fallbackCopy(id);
+                pidToast('✅ 已复制: ' + id);
+            }
+        }
+
+        function pidHighlight(text, keywords) {
+            let out = escapeHtmlLg(text);
+            keywords.forEach(kw => {
+                if (!kw) return;
+                const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                out = out.replace(new RegExp('(' + esc + ')', 'gi'), '<mark>$1</mark>');
+            });
+            return out;
+        }
+
+        // PlayID 形如 "57688-200895"，按两段数字分别比较（纯字符串比会把 100000 排到 9999 前面）
+        function cmpPlayId(a, b) {
+            const pa = String(a).split('-'), pb = String(b).split('-');
+            for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+                const na = parseInt(pa[i], 10), nb = parseInt(pb[i], 10);
+                if (!isNaN(na) && !isNaN(nb)) {
+                    if (na !== nb) return na - nb;
+                } else {
+                    const sa = pa[i] || '', sb = pb[i] || '';
+                    if (sa !== sb) return sa < sb ? -1 : 1;
+                }
+            }
+            return String(a).localeCompare(String(b));
+        }
+
+        function renderPid() {
+            const wrap = document.getElementById('pidList');
+            const countEl = document.getElementById('pidCount');
+            const raw = document.getElementById('pidSearch').value.trim();
+
+            if (!raw) {
+                countEl.textContent = '';
+                wrap.innerHTML = '<div class="pid-empty">输入名称进行搜索<br>支持模糊匹配 · 空格分隔多关键词</div>';
+                return;
+            }
+
+            const keywords = raw.toLowerCase().split(/\s+/).filter(Boolean);
+            const results = PID_DATA.filter(item => {
+                const n = item.name.toLowerCase();
+                const i = item.id.toLowerCase();
+                return keywords.every(kw => n.includes(kw) || i.includes(kw));
+            });
+            results.sort((a, b) => cmpPlayId(a.id, b.id));
+
+            if (!results.length) {
+                countEl.textContent = '';
+                wrap.innerHTML = '<div class="pid-empty">没有匹配的结果</div>';
+                return;
+            }
+
+            countEl.textContent = '找到 ' + results.length + ' 条结果';
+            wrap.innerHTML = results.map(r => {
+                const regionTag = r.region ? '<span class="pid-region">' + r.region.toUpperCase() + '</span>' : '';
+                return '<div class="pid-card">' +
+                    '<div class="pid-name">' + regionTag + pidHighlight(r.name, keywords) + '</div>' +
+                    '<button class="pid-id" onclick="pidCopy(\'' + r.id + '\')" title="点击复制 PlayID">' + r.id + '</button>' +
+                    '<a class="pid-open" href="' + buildPlayLink(r.id) + '" target="_blank" rel="noopener">打开 ↗</a>' +
+                    '</div>';
+            }).join('');
+        }
+
+        document.getElementById('pidSearch').addEventListener('input', renderPid);
+        renderPid();
+
     </script>
 </body>
 </html>
