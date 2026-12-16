@@ -483,15 +483,15 @@
     <div class="container">
         <div class="header">
             <h1>🧰 运营工具箱</h1>
-            <div class="subtitle">ID 格式转换 · 分列输出 · Excel 转 ｜ · PlayID 查询</div>
+            <div class="subtitle">ID 格式转换 · 分列输出 · Excel 转 ｜ · 文字链接分离 · PlayID 查询</div>
         </div>
 
         <div class="info">
-            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）与分列输出 · 右栏 Excel 转 ｜、playid 转链接、PlayID 查询器
+            <strong>使用说明：</strong>左栏 ID 转换（竖排 ↔ 逗号 ↔ SQL）、分列输出、PlayID 查询器 · 右栏 playid 转链接、Excel 转 ｜、条款转 &lt;br&gt;、文字/链接分离
         </div>
 
         <div class="main-layout">
-            <!-- 左栏：ID 转换 -->
+            <!-- 左栏：ID 转换 + PlayID 查询器 -->
             <div class="column">
                 <div class="panel">
                     <div class="panel-title">📋 ID 转换</div>
@@ -559,9 +559,19 @@
                         <button class="copy-btn colored cp-col" id="colCopyBtn" onclick="copyCol()" disabled>复制表格</button>
                     </div>
                 </div>
+
+                <div class="panel pid-panel">
+                    <div class="panel-title">🔍 PlayID 查询器</div>
+                    <div class="pid-search">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.803 5.803a7.5 7.5 0 009.999 9.999z" /></svg>
+                        <input type="text" id="pidSearch" placeholder="输入名称模糊搜索，如 DBS BAU / SQ / MEGA / Air-China" autocomplete="off" spellcheck="false">
+                    </div>
+                    <div class="pid-count" id="pidCount"></div>
+                    <div class="pid-list" id="pidList"></div>
+                </div>
             </div>
 
-            <!-- 右栏：playid 转链接 → Excel 转 ｜ → 条款转 <br> 单行 → PlayID 查询器 -->
+            <!-- 右栏：playid 转链接 → Excel 转 ｜ → 条款转 <br> 单行 → 文字 / 链接分离 -->
             <div class="column">
                 <div class="panel link-gen">
                     <div class="panel-title">🔗 playid转链接</div>
@@ -607,19 +617,36 @@
                         <button class="clear-btn" onclick="clearClause()">清 空</button>
                     </div>
                 </div>
-                <div class="panel pid-panel">
-                    <div class="panel-title">🔍 PlayID 查询器</div>
-                    <div class="pid-search">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.803 5.803a7.5 7.5 0 009.999 9.999z" /></svg>
-                        <input type="text" id="pidSearch" placeholder="输入名称模糊搜索，如 DBS BAU / SQ / MEGA / Air-China" autocomplete="off" spellcheck="false">
+                <div class="panel">
+                    <div class="panel-title">🧷 文字 / 链接分离</div>
+
+                    <div class="section">
+                        <label for="linkSplitInput">粘贴带链接的文字：</label>
+                        <textarea id="linkSplitInput" placeholder="粘贴一段混着链接的文字（http://、https:// 或 www. 开头）&#10;自动拆成「纯文本」和「链接」两份"></textarea>
+                        <p class="link-gen-hint">从飞书 / 网页复制的「带超链接文字」也能直接贴：粘贴时会读出隐藏的链接地址。</p>
                     </div>
-                    <div class="pid-count" id="pidCount"></div>
-                    <div class="pid-list" id="pidList"></div>
+
+                    <div class="section">
+                        <label for="linkSplitText">纯文本（链接已去掉）：</label>
+                        <textarea id="linkSplitText" readonly placeholder="去掉链接后的文字"></textarea>
+                    </div>
+
+                    <div class="section">
+                        <label for="linkSplitLinks">链接（每行一个）：</label>
+                        <textarea id="linkSplitLinks" readonly placeholder="提取出来的链接"></textarea>
+                    </div>
+
+                    <div class="stats" id="linkSplitStats"></div>
+
+                    <div class="button-group">
+                        <button class="copy-btn" id="linkSplitTextCopyBtn" onclick="copyLinkSplitText()" disabled>复制纯文本</button>
+                        <button class="copy-btn" id="linkSplitLinksCopyBtn" onclick="copyLinkSplitLinks()" disabled>复制链接</button>
+                        <button class="clear-btn" onclick="clearLinkSplit()">清 空</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
-
     <script>
         let currentIds = []; // 存储当前的ID列表
 
@@ -1054,10 +1081,205 @@
         }
         document.getElementById('clauseInput').addEventListener('input', convertClause);
 
+        // ========== 文字 / 链接 分离 ==========
+        // 贴一段混着链接的文字，自动拆成「纯文本（去掉链接）」+「链接（每行一个，去重）」
+        // 链接只认 ASCII 可打印字符：中文紧跟在链接后面也能正确断开
+        const LINK_RE = /(?:https?:\/\/|www\.)[\x21-\x7E]+/gi;
+        const LINK_TAIL_PUNCT = /[.,;:!?'"`>]$/;
+        // 链接 → 锚点显示文字（来自富文本粘贴 / markdown），输出时写成「文字: 链接」
+        const LINK_LABELS = new Map();
+
+        // markdown 链接 [文字](url) 与 HTML 锚点 <a href="url">文字</a> → 拆成「文字 url」
+        function normalizeLinkedMarkup(s) {
+            s = s.replace(/\[([^\]]*)\]\(\s*([^)\n]*)\s*\)/g, (m, label, url) => {
+                const u = cleanLink(url.trim());
+                const lb = label.replace(/\s+/g, ' ').trim();
+                if (u && lb && lb !== u) LINK_LABELS.set(u, lb);
+                return label + ' ' + url;
+            });
+            s = s.replace(/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (m, url, label) => {
+                const u = cleanLink(url.trim());
+                const lb = label.replace(/\s+/g, ' ').trim();
+                if (u && lb && lb !== u) LINK_LABELS.set(u, lb);
+                return label + ' ' + url;
+            });
+            return s;
+        }
+
+        function cleanLink(url) {
+            // 链接末尾可能粘着句号 / 逗号 / 引号 / 括号等标点，剥掉；
+            // 成对的括号（如维基链接）原样保留
+            let u = url;
+            while (u.length) {
+                const last = u[u.length - 1];
+                if (LINK_TAIL_PUNCT.test(u)) { u = u.slice(0, -1); continue; }
+                if (last === ')' && u.split('(').length < u.split(')').length) { u = u.slice(0, -1); continue; }
+                if (last === ']' && u.split('[').length < u.split(']').length) { u = u.slice(0, -1); continue; }
+                if (last === '}' && u.split('{').length < u.split('}').length) { u = u.slice(0, -1); continue; }
+                break;
+            }
+            return u;
+        }
+
+        function splitTextLinks() {
+            const raw = document.getElementById('linkSplitInput').value;
+            const textOut = document.getElementById('linkSplitText');
+            const linkOut = document.getElementById('linkSplitLinks');
+            const textBtn = document.getElementById('linkSplitTextCopyBtn');
+            const linkBtn = document.getElementById('linkSplitLinksCopyBtn');
+            const stats = document.getElementById('linkSplitStats');
+
+            if (!raw.trim()) {
+                textOut.value = '';
+                linkOut.value = '';
+                textBtn.disabled = true;
+                linkBtn.disabled = true;
+                stats.classList.remove('show');
+                return;
+            }
+
+            const src = normalizeLinkedMarkup(raw);
+            const links = [];
+            const seen = new Set();
+            const textLines = src.replace(/\r\n?/g, '\n').split('\n')
+                .map(line => line.replace(LINK_RE, m => {
+                    const u = cleanLink(m);
+                    if (u && !seen.has(u)) { seen.add(u); links.push(u); }
+                    return ' ';
+                })
+                .replace(/[ \t]{2,}/g, ' ')
+                .replace(/<\s*>/g, '')
+                .replace(/\s+([，。；：！？、）】》」』])/g, '$1')
+                .trim())
+                .filter(line => line !== '');
+
+            textOut.value = textLines.join('\n');
+            // 链接输出：有锚点文字的写成「文字: 链接」，没有的（纯 URL）就只写链接
+            linkOut.value = links.map(u => {
+                const label = LINK_LABELS.get(u);
+                return label ? label + ': ' + u : u;
+            }).join('\n');
+            textBtn.disabled = !textOut.value;
+            linkBtn.disabled = links.length === 0;
+
+            if (links.length) {
+                stats.innerHTML = `🔗 找到 ${links.length} 个链接 · 去掉链接后剩 ${textLines.length} 行文字`;
+            } else {
+                stats.innerHTML = '⚠️ 没找到链接（只认 http:// 、https:// 或 www. 开头）';
+            }
+            stats.classList.add('show');
+        }
+
+        function copyLinkSplitText() {
+            const out = document.getElementById('linkSplitText');
+            if (!out.value) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(out.value).then(showCopySuccess).catch(() => fallbackCopy(out.value));
+            } else {
+                fallbackCopy(out.value);
+            }
+        }
+
+        function copyLinkSplitLinks() {
+            const out = document.getElementById('linkSplitLinks');
+            if (!out.value) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(out.value).then(showCopySuccess).catch(() => fallbackCopy(out.value));
+            } else {
+                fallbackCopy(out.value);
+            }
+        }
+
+        function clearLinkSplit() {
+            document.getElementById('linkSplitInput').value = '';
+            document.getElementById('linkSplitText').value = '';
+            document.getElementById('linkSplitLinks').value = '';
+            document.getElementById('linkSplitTextCopyBtn').disabled = true;
+            document.getElementById('linkSplitLinksCopyBtn').disabled = true;
+            document.getElementById('linkSplitStats').classList.remove('show');
+            LINK_LABELS.clear();
+        }
+
+        document.getElementById('linkSplitInput').addEventListener('input', splitTextLinks);
+
+        // 贴进来的是「带超链接的富文本」时，textarea 默认会把超链接丢掉、只留文字。
+        // 所以自己在 paste 里读剪贴板的 text/html，把 <a href="url">文字</a> 还原成「文字 url」再插入。
+        function linkSplitHtmlToText(html) {
+            let doc;
+            try {
+                doc = new DOMParser().parseFromString(html, 'text/html');
+            } catch (e) {
+                return '';
+            }
+            const parts = [];
+            const BLOCK = {
+                P: 1, DIV: 1, LI: 1, UL: 1, OL: 1, TR: 1, H1: 1, H2: 1, H3: 1,
+                H4: 1, H5: 1, H6: 1, BLOCKQUOTE: 1, PRE: 1, SECTION: 1, ARTICLE: 1,
+                TABLE: 1, THEAD: 1, TBODY: 1, DL: 1, DT: 1, DD: 1
+            };
+            function walk(node) {
+                if (node.nodeType === 3) { // 文本节点
+                    parts.push(node.nodeValue.replace(/\u00a0/g, ' '));
+                    return;
+                }
+                if (node.nodeType !== 1) return; // 忽略注释等
+                const tag = node.tagName;
+                if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'META' || tag === 'TITLE') return;
+                if (tag === 'BR') { parts.push('\n'); return; }
+                if (tag === 'A') {
+                    const href = cleanLink((node.getAttribute('href') || '').trim());
+                    const label = (node.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (href && /^(https?:|www\.)/i.test(href)) {
+                        if (label && label !== href) {
+                            LINK_LABELS.set(href, label);
+                            parts.push(label + ' ' + href);
+                        } else {
+                            parts.push(href);
+                        }
+                    } else if (label) {
+                        parts.push(label);
+                    }
+                    return;
+                }
+                if (tag === 'TD' || tag === 'TH') {
+                    for (const c of node.childNodes) walk(c);
+                    parts.push('\t');
+                    return;
+                }
+                const isBlock = !!BLOCK[tag];
+                if (isBlock) parts.push('\n');
+                for (const c of node.childNodes) walk(c);
+                if (isBlock) parts.push('\n');
+            }
+            walk(doc.body || doc.documentElement);
+            return parts.join('')
+                .replace(/\r/g, '')
+                .replace(/[ \t]*\t[ \t]*/g, '\t')
+                .replace(/[ \t]+\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+        }
+
+        document.getElementById('linkSplitInput').addEventListener('paste', function (e) {
+            const cd = e.clipboardData || window.clipboardData;
+            if (!cd) return;
+            const html = cd.getData('text/html');
+            if (!html) return;                    // 剪贴板里没有富文本 → 交给默认粘贴
+            if (!/<a\b/i.test(html)) return;      // 富文本里没有超链接 → 交给默认粘贴
+            const converted = linkSplitHtmlToText(html);
+            if (!converted) return;
+            e.preventDefault();
+            const ta = e.target;
+            const start = ta.selectionStart, end = ta.selectionEnd;
+            ta.value = ta.value.slice(0, start) + converted + ta.value.slice(end);
+            ta.selectionStart = ta.selectionEnd = start + converted.length;
+            splitTextLinks();
+        });
+
         document.getElementById('pipeInput').addEventListener('input', convertToPipe);
         // ========== PlayID 查询器（由 playid查询器.html 合并进来）==========
         // 名称模糊搜索，点 ID 复制，点「打开」跳后台；数据是原来那份，没动
-        const PID_DATA = [{"id":"39299-132771","name":"DBS_BAU_ALL"},{"id":"39299-132778","name":"DBS_BAU_F"},{"id":"39299-132785","name":"DBS_BAU_H"},{"id":"39299-133002","name":"DBS_BAU_NEW"},{"id":"39481-132946","name":"DBS_MON_1"},{"id":"39481-132953","name":"DBS_MON_2"},{"id":"39453-132792","name":"CITI_BAU_ALL"},{"id":"39453-132799","name":"CITI_BAU_F"},{"id":"39453-132806","name":"CITI_BAU_H"},{"id":"39453-133009","name":"CITI_BAU_NEW"},{"id":"39488-132967","name":"CITI_FRI_1"},{"id":"39488-132974","name":"CITI_FRI_2"},{"id":"39460-132834","name":"OCBC_BAU_ALL"},{"id":"39460-132848","name":"OCBC_BAU_F"},{"id":"39460-132855","name":"OCBC_BAU_H"},{"id":"39460-133023","name":"OCBC_BAU_NEW"},{"id":"39460-158069","name":"OCBC_WED_1"},{"id":"39460-158076","name":"OCBC_WED_2"},{"id":"39467-132862","name":"HSBC_BAU_ALL"},{"id":"39467-132869","name":"HSBC_BAU_F"},{"id":"39467-132876","name":"HSBC_BAU_H"},{"id":"39495-132981","name":"HSBC_THU_1"},{"id":"39495-132988","name":"HSBC_THU_2"},{"id":"39474-132883","name":"DCS_BAU_ALL"},{"id":"39474-132890","name":"DCS_BAU_F"},{"id":"39474-132897","name":"DCS_BAU_H"},{"id":"39474-158902","name":"DCS_Japan"},{"id":"39474-158909","name":"DCS_Japan_F"},{"id":"39474-158916","name":"DCS_Japan_H"},{"id":"40223-135823","name":"UOB_BAU_ALL"},{"id":"40223-135837","name":"UOB_BAU_F"},{"id":"40223-135844","name":"UOB_BAU_H"},{"id":"40223-135830","name":"UOB_UTC7"},{"id":"40657-136467","name":"SCB_BAU_ALL"},{"id":"40657-136474","name":"SCB_BAU_F"},{"id":"40657-136481","name":"SCB_BAU_H"},{"id":"39299-142998","name":"DBS_China_1"},{"id":"39299-148353","name":"DBS_China_2"},{"id":"39299-143005","name":"DBS_China_F"},{"id":"39299-143012","name":"DBS_China_H"},{"id":"40629-144706","name":"SG_TH_1"},{"id":"40629-161030","name":"SG_TH_2"},{"id":"40629-144713","name":"SG_TH_F"},{"id":"40629-144720","name":"SG_TH_H"},{"id":"40636-142018","name":"TH_F1","region":"my"},{"id":"40636-161002","name":"TH_F2","region":"my"},{"id":"40636-142025","name":"TH_H1","region":"my"},{"id":"40636-161009","name":"TH_H2","region":"my"},{"id":"40538-142872","name":"TH_H_1","region":"id"},{"id":"40538-142865","name":"TH_H_2","region":"id"},{"id":"39341-143397","name":"SG_JP_1"},{"id":"39341-160519","name":"SG_JP_2"},{"id":"39341-149375","name":"SG_JP_F"},{"id":"39341-149382","name":"SG_JP_H"},{"id":"39355-146911","name":"JP_1","region":"my"},{"id":"39355-164740","name":"JP_2","region":"my"},{"id":"39348-142928","name":"JP_F_1","region":"id"},{"id":"39348-142935","name":"JP_H_1","region":"id"},{"id":"39348-165286","name":"JP_F_2","region":"id"},{"id":"39348-165293","name":"JP_H_2","region":"id"},{"id":"41385-153701","name":"SG_VN_1"},{"id":"41371-153715","name":"VN_1","region":"my"},{"id":"41371-181897","name":"VN_2","region":"my"},{"id":"45319-182534","name":"Payday_1","region":"my"},{"id":"45319-149354","name":"Payday_2","region":"my"},{"id":"49995-164551","name":"RHBMC"},{"id":"49988-170431","name":"HSBC_1","region":"my"},{"id":"49988-170438","name":"HSBC_2","region":"my"},{"id":"49988-170445","name":"HSBC_Mega_1","region":"my"},{"id":"49988-170452","name":"HSBC_Mega_2","region":"my"},{"id":"49211-172524","name":"Europe_1","region":"my"},{"id":"40916-179923","name":"JB_hotel_1"},{"id":"40916-196261","name":"JB_hotel_2"},{"id":"40993-145112","name":"Staycation_1","region":"my"},{"id":"40993-167491","name":"Staycation_2","region":"my"},{"id":"41399-145686","name":"Affluent_1","region":"my"},{"id":"41399-143278","name":"Affluent_2","region":"my"},{"id":"42834-159525","name":"TW_1","region":"my"},{"id":"36317-151671","name":"AU_1","region":"my"},{"id":"36317-159546","name":"AU_2","region":"my"},{"id":"44038-154898","name":"ID_1","region":"my"},{"id":"44038-159553","name":"ID_2","region":"my"},{"id":"41364-142893","name":"VN_1","region":"id"},{"id":"41364-142900","name":"VN_2","region":"id"},{"id":"41364-177277","name":"VN_F","region":"id"},{"id":"41364-177284","name":"VN_H","region":"id"},{"id":"42498-144111","name":"OVO_F","region":"id"},{"id":"42498-144118","name":"OVO_H","region":"id"},{"id":"42498-144104","name":"OVO_1","region":"id"},{"id":"42498-165300","name":"OVO_2","region":"id"},{"id":"42498-165713","name":"DANA_F","region":"id"},{"id":"42498-165720","name":"DANA_H","region":"id"},{"id":"50961-168373","name":"SGMY_1","region":"id"},{"id":"50961-177263","name":"SGMY_F","region":"id"},{"id":"50961-177270","name":"SGMY_H","region":"id"},{"id":"19280-59817","name":"GoChina_1","region":"id"},{"id":"19280-59824","name":"GoChina_2","region":"id"},{"id":"36317-138343","name":"AU_1","region":"id"},{"id":"36317-183920","name":"AU_2","region":"id"},{"id":"51094-170473","name":"Bank_Mega","region":"id"},{"id":"51094-170480","name":"Mega_Syariah_F","region":"id"},{"id":"51094-170494","name":"Mega_Syariah_H","region":"id"},{"id":"41260-139589","name":"BCA_MC_World","region":"id"},{"id":"41260-139596","name":"BCA_MC_Black","region":"id"},{"id":"54174-181799","name":"BPI_Mastercard","region":"id"},{"id":"38564-152917","name":"PR","region":"id"},{"id":"49106-160407","name":"Lion","region":"id"},{"id":"38200-150985","name":"Pcity_1","region":"id"},{"id":"38200-142851","name":"Pcity_2","region":"id"},{"id":"38200-150992","name":"Staycation_1","region":"id"},{"id":"38200-142858","name":"Staycation_2","region":"id"},{"id":"42148-142207","name":"WSS_Sat_1"},{"id":"42148-142214","name":"WSS_Sun_1"},{"id":"42148-160547","name":"WSS_Sat_2"},{"id":"42148-160554","name":"WSS_Sun_2"},{"id":"42148-160582","name":"WSS_Sat_3"},{"id":"42148-160589","name":"WSS_Sun_3"},{"id":"42148-160596","name":"WSS_Sat_4"},{"id":"42148-160603","name":"WSS_Sun_4"},{"id":"36317-139127","name":"SG_AU_1"},{"id":"36317-140156","name":"SG_AU_2"},{"id":"36317-139134","name":"SG_AU_F"},{"id":"36317-139141","name":"SG_AU_H"},{"id":"38431-130818","name":"6E Indigo"},{"id":"46628-153211","name":"9G Sun-PhuQuoc-Airways"},{"id":"38438-130825","name":"AC Air-Canada"},{"id":"38445-130832","name":"AF Air-France"},{"id":"38452-130839","name":"AI Air-India"},{"id":"49442-161268","name":"AK AirAsia"},{"id":"38459-130846","name":"BR Eva-Air"},{"id":"38466-130853","name":"CA Air-China"},{"id":"38473-130860","name":"CI China-Airlines"},{"id":"38480-130867","name":"CX Cathay-Pacific"},{"id":"38487-130874","name":"EK Emirates"},{"id":"38494-130881","name":"ET Ethiopian-Airlines"},{"id":"38515-130888","name":"JL Japan-Airlines"},{"id":"38522-130895","name":"JX Starlux-Airlines"},{"id":"38529-130902","name":"KE Korean-Air"},{"id":"38501-167428","name":"LH-LX-OS-SN Lufthansa"},{"id":"38536-130909","name":"MH Malaysia-Airlines"},{"id":"49456-161254","name":"MF Xiamen-Airlines"},{"id":"38543-130916","name":"MU China-Eastern-Airlines"},{"id":"38550-130923","name":"NH All-Nippon-Airways"},{"id":"38557-130930","name":"NZ Air-New-Zealand"},{"id":"38564-130937","name":"PR Philippine-Airlines"},{"id":"38571-130944","name":"QF Qantas-Airways"},{"id":"38578-130951","name":"QR Qatar-Airways"},{"id":"38585-130958","name":"SQ Singapore-Airlines"},{"id":"38592-130965","name":"TG Thai-Airways"},{"id":"38599-130972","name":"TR Scoot"},{"id":"38606-130979","name":"VN Vietnam-Airlines"},{"id":"38403-131350","name":"T evergreen"},{"id":"38403-131364","name":"T MEGA_1"},{"id":"38403-134563","name":"T MEGA_2"},{"id":"38403-131329","name":"P evergreen"},{"id":"38403-179615","name":"P MEGA"},{"id":"38403-131413","name":"CRU all_sku"},{"id":"38403-138371","name":"CRU_stardream"},{"id":"38403-131420","name":"CRU MEGA_1"},{"id":"38403-131336","name":"C evergreen"},{"id":"38403-131385","name":"C MEGA_1"},{"id":"38403-131392","name":"C MEGA_2"},{"id":"38403-131399","name":"C MEGA_3"},{"id":"38403-131406","name":"C MEGA_4"},{"id":"38403-131343","name":"A evergreen"},{"id":"38403-131371","name":"A MEGA_1"},{"id":"38403-131378","name":"A MEGA_2"},{"id":"49218-194945","region":"id","name":"CX CATHAY PACIFIC"},{"id":"50506-194938","region":"id","name":"JT LION AIR"},{"id":"50520-194931","region":"id","name":"JX STARLUX AIRLINES"},{"id":"51052-194924","region":"id","name":"SV SAUDIA"},{"id":"53831-194917","region":"id","name":"MH MALAYSIA AIRLINES"},{"id":"54181-194910","region":"id","name":"SQ SINGAPORE AIRLINES"},{"id":"54335-194903","region":"id","name":"GA GARUDA"},{"id":"55168-194896","region":"id","name":"VN VIETNAM AIRLINES"},{"id":"55847-194889","region":"id","name":"QG CITILINK"},{"id":"56638-194882","region":"id","name":"UL SRILANKAN AIRLINES"},{"id":"47769-200986","region":"my","name":"MH MALAYSIA AIRLINES"},{"id":"50800-200979","region":"my","name":"SV SAUDIA"},{"id":"52361-200972","region":"my","name":"SQ SINGAPORE AIRLINES"},{"id":"52760-200965","region":"my","name":"9G SUN PHUQUOC AIRWAYS"},{"id":"53362-200958","region":"my","name":"VN VIETNAM AIRLINES"},{"id":"53383-200951","region":"my","name":"MF XIAMEN AIRLINES"},{"id":"53404-200944","region":"my","name":"CX CATHAY PACIFIC"},{"id":"55553-200937","region":"my","name":"AC AIR CANADA"},{"id":"55595-200930","region":"my","name":"MU CHINA EASTERN AIRLINES"},{"id":"55609-200923","region":"my","name":"QW QINGDAO AIRLINES"},{"id":"55868-200916","region":"my","name":"BA BRITISH AIRWAYS"},{"id":"56183-200909","region":"my","name":"PR PHILIPPINE AIRLINES"},{"id":"57436-200902","region":"my","name":"FY FIREFLY"},{"id":"57688-200895","region":"my","name":"CI CHINA AIRLINES"},{"id":"58010-200888","region":"my","name":"OD BATIK AIR MALAYSIA"},{"id":"20602-179482","name":"Testing private evergreen"},{"id":"20602-179475","name":"Testing public evergreen"}];
+        const PID_DATA = [{"id":"39299-132771","name":"DBS_BAU_ALL"},{"id":"39299-132778","name":"DBS_BAU_F"},{"id":"39299-132785","name":"DBS_BAU_H"},{"id":"39299-133002","name":"DBS_BAU_NEW"},{"id":"39481-132946","name":"DBS_MON_1"},{"id":"39481-132953","name":"DBS_MON_2"},{"id":"39453-132792","name":"CITI_BAU_ALL"},{"id":"39453-132799","name":"CITI_BAU_F"},{"id":"39453-132806","name":"CITI_BAU_H"},{"id":"39453-133009","name":"CITI_BAU_NEW"},{"id":"39488-132967","name":"CITI_FRI_1"},{"id":"39488-132974","name":"CITI_FRI_2"},{"id":"39460-132834","name":"OCBC_BAU_ALL"},{"id":"39460-132848","name":"OCBC_BAU_F"},{"id":"39460-132855","name":"OCBC_BAU_H"},{"id":"39460-133023","name":"OCBC_BAU_NEW"},{"id":"39460-158069","name":"OCBC_WED_1"},{"id":"39460-158076","name":"OCBC_WED_2"},{"id":"39467-132862","name":"HSBC_BAU_ALL"},{"id":"39467-132869","name":"HSBC_BAU_F"},{"id":"39467-132876","name":"HSBC_BAU_H"},{"id":"39495-132981","name":"HSBC_THU_1"},{"id":"39495-132988","name":"HSBC_THU_2"},{"id":"39474-132883","name":"DCS_BAU_ALL"},{"id":"39474-132890","name":"DCS_BAU_F"},{"id":"39474-132897","name":"DCS_BAU_H"},{"id":"39474-158902","name":"DCS_Japan"},{"id":"39474-158909","name":"DCS_Japan_F"},{"id":"39474-158916","name":"DCS_Japan_H"},{"id":"40223-135823","name":"UOB_BAU_ALL"},{"id":"40223-135837","name":"UOB_BAU_F"},{"id":"40223-135844","name":"UOB_BAU_H"},{"id":"40223-135830","name":"UOB_UTC7"},{"id":"40657-136467","name":"SCB_BAU_ALL"},{"id":"40657-136474","name":"SCB_BAU_F"},{"id":"40657-136481","name":"SCB_BAU_H"},{"id":"39299-142998","name":"DBS_China_1"},{"id":"39299-148353","name":"DBS_China_2"},{"id":"39299-143005","name":"DBS_China_F"},{"id":"39299-143012","name":"DBS_China_H"},{"id":"40629-144706","name":"SG_TH_1"},{"id":"40629-161030","name":"SG_TH_2"},{"id":"40629-144713","name":"SG_TH_F"},{"id":"40629-144720","name":"SG_TH_H"},{"id":"40636-142018","name":"TH_F1","region":"my"},{"id":"40636-161002","name":"TH_F2","region":"my"},{"id":"40636-142025","name":"TH_H1","region":"my"},{"id":"40636-161009","name":"TH_H2","region":"my"},{"id":"40538-142872","name":"TH_H_1","region":"id"},{"id":"40538-142865","name":"TH_H_2","region":"id"},{"id":"39341-143397","name":"SG_JP_1"},{"id":"39341-160519","name":"SG_JP_2"},{"id":"39341-149375","name":"SG_JP_F"},{"id":"39341-149382","name":"SG_JP_H"},{"id":"39355-146911","name":"JP_1","region":"my"},{"id":"39355-164740","name":"JP_2","region":"my"},{"id":"39348-142928","name":"JP_F_1","region":"id"},{"id":"39348-142935","name":"JP_H_1","region":"id"},{"id":"39348-165286","name":"JP_F_2","region":"id"},{"id":"39348-165293","name":"JP_H_2","region":"id"},{"id":"41385-153701","name":"SG_VN_1"},{"id":"41371-153715","name":"VN_1","region":"my"},{"id":"41371-181897","name":"VN_2","region":"my"},{"id":"45319-182534","name":"Payday_1","region":"my"},{"id":"45319-149354","name":"Payday_2","region":"my"},{"id":"49995-164551","name":"RHBMC"},{"id":"49988-170431","name":"HSBC_1","region":"my"},{"id":"49988-170438","name":"HSBC_2","region":"my"},{"id":"49988-170445","name":"HSBC_Mega_1","region":"my"},{"id":"49988-170452","name":"HSBC_Mega_2","region":"my"},{"id":"49211-172524","name":"Europe_1","region":"my"},{"id":"40916-179923","name":"JB_hotel_1"},{"id":"40916-196261","name":"JB_hotel_2"},{"id":"40993-145112","name":"Staycation_1","region":"my"},{"id":"40993-167491","name":"Staycation_2","region":"my"},{"id":"41399-145686","name":"Affluent_1","region":"my"},{"id":"41399-143278","name":"Affluent_2","region":"my"},{"id":"42834-159525","name":"TW_1","region":"my"},{"id":"36317-151671","name":"AU_1","region":"my"},{"id":"36317-159546","name":"AU_2","region":"my"},{"id":"44038-154898","name":"ID_1","region":"my"},{"id":"44038-159553","name":"ID_2","region":"my"},{"id":"41364-142893","name":"VN_1","region":"id"},{"id":"41364-142900","name":"VN_2","region":"id"},{"id":"41364-177277","name":"VN_F","region":"id"},{"id":"41364-177284","name":"VN_H","region":"id"},{"id":"42498-144111","name":"OVO_F","region":"id"},{"id":"42498-144118","name":"OVO_H","region":"id"},{"id":"42498-144104","name":"OVO_1","region":"id"},{"id":"42498-165300","name":"OVO_2","region":"id"},{"id":"42498-165713","name":"DANA_F","region":"id"},{"id":"42498-165720","name":"DANA_H","region":"id"},{"id":"50961-168373","name":"SGMY_1","region":"id"},{"id":"50961-177263","name":"SGMY_F","region":"id"},{"id":"50961-177270","name":"SGMY_H","region":"id"},{"id":"19280-59817","name":"GoChina_1","region":"id"},{"id":"19280-59824","name":"GoChina_2","region":"id"},{"id":"36317-138343","name":"AU_1","region":"id"},{"id":"36317-183920","name":"AU_2","region":"id"},{"id":"51094-170473","name":"Bank_Mega","region":"id"},{"id":"51094-170480","name":"Mega_Syariah_F","region":"id"},{"id":"51094-170494","name":"Mega_Syariah_H","region":"id"},{"id":"41260-139589","name":"BCA_MC_World","region":"id"},{"id":"41260-139596","name":"BCA_MC_Black","region":"id"},{"id":"54174-181799","name":"BPI_Mastercard","region":"id"},{"id":"38564-152917","name":"PR","region":"id"},{"id":"49106-160407","name":"Lion","region":"id"},{"id":"38200-150985","name":"Pcity_1","region":"id"},{"id":"38200-142851","name":"Pcity_2","region":"id"},{"id":"38200-150992","name":"Staycation_1","region":"id"},{"id":"38200-142858","name":"Staycation_2","region":"id"},{"id":"42148-142207","name":"WSS_Sat_1"},{"id":"42148-142214","name":"WSS_Sun_1"},{"id":"42148-160547","name":"WSS_Sat_2"},{"id":"42148-160554","name":"WSS_Sun_2"},{"id":"42148-160582","name":"WSS_Sat_3"},{"id":"42148-160589","name":"WSS_Sun_3"},{"id":"42148-160596","name":"WSS_Sat_4"},{"id":"42148-160603","name":"WSS_Sun_4"},{"id":"36317-139127","name":"SG_AU_1"},{"id":"36317-140156","name":"SG_AU_2"},{"id":"36317-139134","name":"SG_AU_F"},{"id":"36317-139141","name":"SG_AU_H"},{"id":"38431-130818","name":"6E Indigo"},{"id":"46628-153211","name":"9G Sun-PhuQuoc-Airways"},{"id":"38438-130825","name":"AC Air-Canada"},{"id":"38445-130832","name":"AF Air-France"},{"id":"38452-130839","name":"AI Air-India"},{"id":"49442-161268","name":"AK AirAsia"},{"id":"38459-130846","name":"BR Eva-Air"},{"id":"38466-130853","name":"CA Air-China"},{"id":"38473-130860","name":"CI China-Airlines"},{"id":"38480-130867","name":"CX Cathay-Pacific"},{"id":"38487-130874","name":"EK Emirates"},{"id":"38494-130881","name":"ET Ethiopian-Airlines"},{"id":"38515-130888","name":"JL Japan-Airlines"},{"id":"38522-130895","name":"JX Starlux-Airlines"},{"id":"38529-130902","name":"KE Korean-Air"},{"id":"38501-167428","name":"LH-LX-OS-SN Lufthansa"},{"id":"38536-130909","name":"MH Malaysia-Airlines"},{"id":"49456-161254","name":"MF Xiamen-Airlines"},{"id":"38543-130916","name":"MU China-Eastern-Airlines"},{"id":"38550-130923","name":"NH All-Nippon-Airways"},{"id":"38557-130930","name":"NZ Air-New-Zealand"},{"id":"38564-130937","name":"PR Philippine-Airlines"},{"id":"38571-130944","name":"QF Qantas-Airways"},{"id":"38578-130951","name":"QR Qatar-Airways"},{"id":"38585-130958","name":"SQ Singapore-Airlines"},{"id":"38592-130965","name":"TG Thai-Airways"},{"id":"38599-130972","name":"TR Scoot"},{"id":"38606-130979","name":"VN Vietnam-Airlines"},{"id":"38403-131350","name":"T evergreen"},{"id":"38403-131364","name":"T MEGA_1"},{"id":"38403-134563","name":"T MEGA_2"},{"id":"38403-131329","name":"P evergreen"},{"id":"38403-179615","name":"P MEGA"},{"id":"38403-131413","name":"CRU all_sku"},{"id":"38403-138371","name":"CRU_stardream"},{"id":"38403-131420","name":"CRU MEGA_1"},{"id":"38403-131336","name":"C evergreen"},{"id":"38403-131385","name":"C MEGA_1"},{"id":"38403-131392","name":"C MEGA_2"},{"id":"38403-131399","name":"C MEGA_3"},{"id":"38403-131406","name":"C MEGA_4"},{"id":"38403-131343","name":"A evergreen"},{"id":"38403-131371","name":"A MEGA_1"},{"id":"38403-131378","name":"A MEGA_2"},{"id":"49218-194945","region":"id","name":"CX CATHAY PACIFIC"},{"id":"50506-194938","region":"id","name":"JT LION AIR"},{"id":"50520-194931","region":"id","name":"JX STARLUX AIRLINES"},{"id":"51052-194924","region":"id","name":"SV SAUDIA"},{"id":"53831-194917","region":"id","name":"MH MALAYSIA AIRLINES"},{"id":"54181-194910","region":"id","name":"SQ SINGAPORE AIRLINES"},{"id":"54335-194903","region":"id","name":"GA GARUDA"},{"id":"55168-194896","region":"id","name":"VN VIETNAM AIRLINES"},{"id":"55847-194889","region":"id","name":"QG CITILINK"},{"id":"56638-194882","region":"id","name":"UL SRILANKAN AIRLINES"},{"id":"47769-200986","region":"my","name":"MH MALAYSIA AIRLINES"},{"id":"50800-200979","region":"my","name":"SV SAUDIA"},{"id":"52361-200972","region":"my","name":"SQ SINGAPORE AIRLINES"},{"id":"52760-200965","region":"my","name":"9G SUN PHUQUOC AIRWAYS"},{"id":"53362-200958","region":"my","name":"VN VIETNAM AIRLINES"},{"id":"53383-200951","region":"my","name":"MF XIAMEN AIRLINES"},{"id":"53404-200944","region":"my","name":"CX CATHAY PACIFIC"},{"id":"55553-200937","region":"my","name":"AC AIR CANADA"},{"id":"55595-200930","region":"my","name":"MU CHINA EASTERN AIRLINES"},{"id":"55609-200923","region":"my","name":"QW QINGDAO AIRLINES"},{"id":"55868-200916","region":"my","name":"BA BRITISH AIRWAYS"},{"id":"56183-200909","region":"my","name":"PR PHILIPPINE AIRLINES"},{"id":"57436-200902","region":"my","name":"FY FIREFLY"},{"id":"57688-200895","region":"my","name":"CI CHINA AIRLINES"},{"id":"58010-200888","region":"my","name":"OD BATIK AIR MALAYSIA"},{"id":"20602-179482","name":"Testing private evergreen"},{"id":"20602-179475","name":"Testing public evergreen"},{"id":"61986-228265","name":"DBS BAU Public all 01-01 12am"},{"id":"61986-228272","name":"DBS BAU Public F 01-01 12am"},{"id":"61986-228279","name":"DBS BAU Public H 01-01 12am"},{"id":"61986-228706","name":"DBS BAU Public FH 01-01 12am"},{"id":"61986-228678","name":"DBS BAU Public all 01-01 new"},{"id":"61986-228636","name":"DBS China Public all 12pm A"},{"id":"61986-228643","name":"DBS China Public all 12pm B"},{"id":"61986-228566","name":"DBS China Public F 12pm A"},{"id":"61986-228573","name":"DBS China Public F 12pm B"},{"id":"61986-228580","name":"DBS China Public H 12pm A"},{"id":"61986-228587","name":"DBS China Public H 12pm B"},{"id":"61986-228594","name":"DBS Young Public F 12pm A"},{"id":"61986-228601","name":"DBS Young Public F 12pm B"},{"id":"62000-228286","name":"CITI BAU Public all 01-01 12am"},{"id":"62000-228293","name":"CITI BAU Public F 01-01 12am"},{"id":"62000-228300","name":"CITI BAU Public H 01-01 12am"},{"id":"62000-228713","name":"CITI BAU Public FH 01-01 12am"},{"id":"62000-228685","name":"CITI BAU Public all 01-01 new"},{"id":"62000-229805","name":"Citi Johor Public H 12am A"},{"id":"62000-229819","name":"Citi Johor Public H 12am B"},{"id":"62014-228307","name":"OCBC BAU Public all 01-01 12am"},{"id":"62014-228314","name":"OCBC BAU Public F 01-01 12am"},{"id":"62014-228321","name":"OCBC BAU Public H 01-01 12am"},{"id":"62014-228720","name":"OCBC BAU Public FH 01-01 12am"},{"id":"62014-228692","name":"OCBC BAU Public all 01-01 new"},{"id":"62021-228650","name":"OCBC Wednesday Public all 12pm A"},{"id":"62021-228657","name":"OCBC Wednesday Public all 12pm B"},{"id":"62021-228608","name":"OCBC Wednesday Public F 12pm A"},{"id":"62021-228615","name":"OCBC Wednesday Public F 12pm B"},{"id":"62021-228622","name":"OCBC Wednesday Public H 12pm A"},{"id":"62021-228629","name":"OCBC Wednesday Public H 12pm B"},{"id":"62042-228328","name":"DCS BAU Public all 01-01 12am"},{"id":"62042-228335","name":"DCS BAU Public F 01-01 12am"},{"id":"62042-228342","name":"DCS BAU Public H 01-01 12am"},{"id":"62042-228727","name":"DCS BAU Public FH 01-01 12am"},{"id":"62042-228699","name":"DCS BAU Public all 01-01 new"},{"id":"40657-228349","name":"SCB BAU Public all 01-01 12am"},{"id":"40657-228356","name":"SCB BAU Public F 01-01 12am"},{"id":"40657-228363","name":"SCB BAU Public H 01-01 12am"},{"id":"62028-228370","name":"HSBC BAU Public all 01-01 12am"},{"id":"62028-228377","name":"HSBC BAU Public F 01-01 12am"},{"id":"62028-228384","name":"HSBC BAU Public H 01-01 12am"},{"id":"41231-228391","name":"UOB BAU Public all 01-01 12am"},{"id":"41231-228398","name":"UOB BAU Public F 01-01 12am"},{"id":"41231-228405","name":"UOB BAU Public H 01-01 12am"},{"id":"61993-228524","name":"DBS Monday Public F 12pm A"},{"id":"61993-228531","name":"DBS Monday Public F 12pm B"},{"id":"62035-228538","name":"HSBC Thursday Public F 12pm A"},{"id":"62035-228545","name":"HSBC Thursday Public F 12pm B"},{"id":"62007-228552","name":"Citi Friday Public F 12pm A"},{"id":"62007-228559","name":"Citi Friday Public F 12pm B"}];
 
         function pidToast(msg) {
             let t = document.getElementById('pidToast');
